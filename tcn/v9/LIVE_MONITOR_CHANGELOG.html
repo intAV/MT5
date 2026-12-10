@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>live_monitor.py 变更报告 — V9 波动率监控脚本完整过程</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --text:#1c2430; --muted:#5f6b7a;
+    --line:#e3e7ee; --brand:#0e7490; --brand-soft:#e6f4f7;
+    --warn:#b45309; --warn-soft:#fef3e2;
+    --bad:#b91c1c; --bad-soft:#fdecec;
+    --good:#15803d; --good-soft:#e8f5ec;
+    --code-bg:#1a2230; --code-fg:#dbe4f0; --th-bg:#eef2f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#141a22; --card:#1b232e; --text:#e4ebf4; --muted:#96a3b4;
+      --line:#2b3644; --brand:#38bdf8; --brand-soft:#122b36;
+      --warn:#fbbf24; --warn-soft:#2e2415;
+      --bad:#f87171; --bad-soft:#2e1a1a;
+      --good:#4ade80; --good-soft:#14261a;
+      --code-bg:#0f1520; --code-fg:#d7e2f2; --th-bg:#212b37;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:40px 24px 80px}
+  header{border-bottom:2px solid var(--brand);padding-bottom:22px;margin-bottom:8px}
+  header h1{margin:0 0 8px;font-size:27px;letter-spacing:-.3px}
+  header .sub{color:var(--muted);font-size:13.5px}
+  header .meta{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    font-size:12px;padding:3px 10px;border-radius:999px;
+    background:var(--brand-soft);color:var(--brand);border:1px solid transparent;
+  }
+  nav{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 20px;margin:24px 0 32px;
+  }
+  nav .t{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:1px;margin-bottom:8px}
+  nav ol{margin:0;padding-left:20px;columns:2;column-gap:32px}
+  nav li{margin:4px 0;font-size:14px}
+  nav a{color:var(--text);text-decoration:none;border-bottom:1px solid transparent}
+  nav a:hover{color:var(--brand);border-bottom-color:var(--brand)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px 28px;margin:0 0 22px}
+  h2{font-size:19px;margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  h2 .n{color:var(--brand);font-weight:700;margin-right:10px;font-variant-numeric:tabular-nums}
+  h3{font-size:15.5px;margin:24px 0 10px}
+  h3:first-of-type{margin-top:0}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-left:22px}
+  li{margin:5px 0}
+  code{
+    background:var(--brand-soft);color:var(--brand);
+    padding:1px 5px;border-radius:4px;font-size:13px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  pre{
+    background:var(--code-bg);color:var(--code-fg);
+    padding:15px 18px;border-radius:8px;overflow-x:auto;
+    font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    margin:12px 0;
+  }
+  pre code{background:none;color:inherit;padding:0;font-size:inherit}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th{background:var(--th-bg);text-align:left;padding:9px 12px;font-weight:600;border:1px solid var(--line)}
+  td{padding:8px 12px;border:1px solid var(--line);vertical-align:top}
+  tbody tr:nth-child(even){background:color-mix(in srgb,var(--bg) 55%,transparent)}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .box{border-left:3px solid var(--brand);background:var(--brand-soft);padding:13px 17px;border-radius:0 7px 7px 0;margin:16px 0}
+  .box.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+  .box.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+  .box.good{border-left-color:var(--good);background:var(--good-soft)}
+  .box p{margin:4px 0}
+  .box .lbl{font-weight:700;font-size:12.5px;letter-spacing:.6px;display:block;margin-bottom:4px}
+  .box.warn .lbl{color:var(--warn)} .box.bad .lbl{color:var(--bad)}
+  .box.good .lbl{color:var(--good)} .box .lbl{color:var(--brand)}
+
+  /* 时间线 */
+  .tl{list-style:none;padding:0;margin:18px 0 0;position:relative}
+  .tl:before{content:"";position:absolute;left:92px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .tl li{position:relative;display:grid;grid-template-columns:78px 22px 1fr;gap:14px;padding:0 0 18px}
+  .tl .ts{color:var(--muted);font-size:12.5px;text-align:right;padding-top:2px;font-variant-numeric:tabular-nums}
+  .tl .dot{width:9px;height:9px;border-radius:50%;background:var(--brand);margin:7px auto 0;position:relative;z-index:1;box-shadow:0 0 0 3px var(--card)}
+  .tl .body{font-size:14px}
+  .tl .body b{display:block;font-size:14px;margin-bottom:2px}
+  .tl .body span{color:var(--muted);font-size:13px}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+  @media(max-width:720px){.grid2{grid-template-columns:1fr} nav ol{columns:1}}
+  .kpi{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:13px 16px}
+  .kpi .k{font-size:12px;color:var(--muted);margin-bottom:3px}
+  .kpi .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+  .kpi .v.sm{font-size:16px}
+  footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>live_monitor.py 变更报告</h1>
+  <div class="sub">V9 波动率监控脚本 — 从「依赖 MT5 客户端」到「OANDA 独立运行」的完整过程记录</div>
+  <div class="meta">
+    <span class="chip">文件 D:\Code\MQL5\tcn\v9\live_monitor.py</span>
+    <span class="chip">330 行 · 3 个数据源</span>
+    <span class="chip">模型 tcn_v9_xauusd_m1.onnx</span>
+    <span class="chip">记录区间 2026-12-05 → 2026-12-06</span>
+  </div>
+</header>
+
+<nav>
+  <div class="t">目录</div>
+  <ol>
+    <li><a href="#s1">背景与时间线</a></li>
+    <li><a href="#s2">三次结构性改动</a></li>
+    <li><a href="#s3">数据源调研结论</a></li>
+    <li><a href="#s4">三轮一致性验证</a></li>
+    <li><a href="#s5">差异的结构：为什么源不同结果不同</a></li>
+    <li><a href="#s6">vol_mult 的分布与正确读法</a></li>
+    <li><a href="#s7">当前状态、用法与已知局限</a></li>
+  </ol>
+</nav>
+
+<!-- ================= 1 ================= -->
+<section id="s1">
+  <h2><span class="n">01</span>背景与时间线</h2>
+
+  <p>监控脚本的原始需求是：<strong>每分钟看一次 M1 K 线，输出 V9 模型的两个预测值</strong>，作为手工交易的时机参考。最初的实现完全依赖 MT5 Python 接口，因此必须保持终端登录在线。随后提出的「能否不依赖客户端」触发了多源改造，并在此过程中统一了各数据源的时间口径。</p>
+
+  <div class="box">
+    <span class="lbl">核心设计约束</span>
+    <p>脚本<strong>不读</strong> <code>tcn_v9_features.bin</code>。那个文件是导出给 MT5 EA 的静态特征包。监控脚本走的是另一条完全独立的链路：实时拉 M1 → 现场计算 66 维特征 → <code>scalers_v9.json</code> 标准化 → 截取最后 128 行 → ONNX 推理。两条链路唯一的共同点是同一个模型文件和同一份标准化参数。</p>
+  </div>
+
+  <ol class="tl">
+    <li><span class="ts">12-05 深夜</span><i class="dot"></i><div class="body"><b>v1 创建：仅支持 MT5</b><span>copy_rates_from_pos 取 2200 根 → add_features → 标准化 → 截 128 行 → ONNX。首次跑通，输出活跃概率 60.4% / 波动倍率 1.41x。</span></div></li>
+    <li><span class="ts">12-05 深夜</span><i class="dot"></i><div class="body"><b>首次一致性验证（MT5 vs 训练数据）</b><span>17,177 个时间点：相关 0.9888、平均绝对差 0.0143、判定不一致率 4.0%。确认可作为「温度计」使用。</span></div></li>
+    <li><span class="ts">12-06 凌晨</span><i class="dot"></i><div class="body"><b>生成使用文档</b><span>LIVE_MONITOR_GUIDE.html，10 章，含输出解读、阈值扫描、一致性验证、故障排查。</span></div></li>
+    <li><span class="ts">12-06 上午</span><i class="dot"></i><div class="body"><b>需求变更：希望摆脱 MT5 客户端</b><span>调研 4 个网络数据源，改造为多源架构（mt5 / twelvedata / oanda）。</span></div></li>
+    <li><span class="ts">12-06 下午</span><i class="dot"></i><div class="body"><b>OANDA token 接入，完成时间口径校准</b><span>统一按 UTC 处理网络源时间，与训练数据的收益率序列对齐。</span></div></li>
+    <li><span class="ts">12-06 15:43</span><i class="dot"></i><div class="body"><b>MT5 与 OANDA 直接交叉验证</b><span>2,069 点：相关 0.9959、平均差 0.0113、判定不一致率 0.8%。确认两源可互换。</span></div></li>
+    <li><span class="ts">12-06 15:48</span><i class="dot"></i><div class="body"><b>用户提问：波动倍率从 1.8 变成 1.52 是不是 bin 的锅</b><span>澄清：与 bin 无关。经全样本分层统计后，把差异来源拆成「时间点」与「数据源」两项。</span></div></li>
+    <li><span class="ts">12-06 15:54</span><i class="dot"></i><div class="body"><b>本报告</b><span>固化全部改动、数据源调研、验证数据与结论口径，避免后续重复讨论。</span></div></li>
+  </ol>
+</section>
+
+<!-- ================= 2 ================= -->
+<section id="s2">
+  <h2><span class="n">02</span>三次结构性改动</h2>
+
+  <h3>改动一：从单源到多源抽象</h3>
+  <p>引入统一的 <code>Feed</code> 接口，三个实现类各自负责取数，上层 <code>predict()</code> 与 <code>render()</code> 完全不感知源类型。</p>
+  <table>
+    <thead><tr><th style="width:130px">类</th><th>职责</th><th style="width:150px">时间口径</th></tr></thead>
+    <tbody>
+      <tr><td><code>Mt5Feed</code></td><td><code>copy_rates_from_pos('XAUUSDm', M1, 0, 2200)</code>，取 Exness bid 价</td><td>服务器时间，本身即 UTC</td></tr>
+      <tr><td><code>TwelveDataFeed</code></td><td>REST <code>/time_series</code>，需 apikey，免费档 800 次/天</td><td>UTC → 直接使用</td></tr>
+      <tr><td><code>OandaFeed</code></td><td>REST <code>/v3/instruments/XAU_USD/candles</code>，需 token，无额度限制</td><td>RFC3339 带时区 → 转 UTC</td></tr>
+    </tbody>
+  </table>
+  <p>Dukascopy 曾作为第四个候选调研，最终<strong>未实现</strong>，理由见第 04 章。</p>
+
+  <h3>改动二：OANDA token 与代理内置为默认值</h3>
+  <p>为避免每次敲长参数，把 token 和代理写成模块级默认值，同时保留三级覆盖优先级：</p>
+  <pre><code>优先级：--token 参数  &gt;  环境变量 OANDA_API_TOKEN  &gt;  FALLBACK_OANDA_TOKEN
+
+DEFAULT_PROXY = "http://127.0.0.1:10808"   # 传入 --proxy "" 可关闭</code></pre>
+
+  <div class="box warn">
+    <span class="lbl">安全提示</span>
+    <p>token 以明文形式写在脚本第 53 行，并且在开发过程中出现过在对话记录里。虽然只是模拟账户，仍建议到 OANDA Hub → Manage API Access 执行 <strong>Revoke 后重新 Generate</strong>，再把新值写入脚本或改为环境变量。脚本已支持从环境变量读取，无需改代码。</p>
+  </div>
+
+  <h3>改动三：按数据源自动设定检查间隔</h3>
+  <table>
+    <thead><tr><th style="width:140px">数据源</th><th style="width:120px">默认间隔</th><th>依据</th></tr></thead>
+    <tbody>
+      <tr><td>mt5</td><td class="num">5 秒</td><td>本地进程调用，开销极低</td></tr>
+      <tr><td>oanda</td><td class="num">30 秒</td><td>REST 无额度限制，30 秒足以覆盖 1 分钟 K 线</td></tr>
+      <tr><td>twelvedata</td><td class="num">120 秒</td><td>免费档 800 次/天，720 次刚好在线内</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================= 3 ================= -->
+<section id="s3">
+  <h2><span class="n">03</span>数据源调研结论</h2>
+
+  <p>目标是不依赖 MT5 客户端，能拿到现货黄金 M1。四个候选逐一实测：</p>
+
+  <table>
+    <thead><tr><th style="width:120px">数据源</th><th style="width:110px">实测结果</th><th>关键限制</th><th style="width:90px">采用</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>MT5</strong><br><span style="color:var(--muted);font-size:12px">Exness</span></td>
+        <td>可用</td>
+        <td>需终端在线并登录；与训练数据同源，一致性最好</td>
+        <td>是（默认）</td>
+      </tr>
+      <tr>
+        <td><strong>OANDA</strong></td>
+        <td>可用</td>
+        <td>需 token；<em>OANDA Global Markets 实体无 v20 API</em>；模拟账户长期不活动会被回收</td>
+        <td><strong>是</strong></td>
+      </tr>
+      <tr>
+        <td><strong>Dukascopy</strong></td>
+        <td>部分可用</td>
+        <td>公开 chart API 已失效（连 EUR/USD 都返回 <code>[null]</code>）；datafeed <code>.bi5</code> 仍可下载，但<strong>按小时切分</strong>，最早延迟 5~15 分钟才拿到当前小时完整文件，做不到每分钟</td>
+        <td>否</td>
+      </tr>
+      <tr>
+        <td><strong>Yahoo Finance</strong></td>
+        <td>可用但不可用</td>
+        <td>只有 COMEX 期货 <code>GC=F</code>：价格与现货差 10 美元以上，交易时段 23h/天 vs 现货 24h/5，bar 无法一一对应，128 根窗口覆盖的时间跨度会变，<code>hour_sin</code> 与 <code>gap_log</code> 直接失真</td>
+        <td>否</td>
+      </tr>
+      <tr>
+        <td><strong>TwelveData</strong></td>
+        <td>接口通、未验证</td>
+        <td>需 apikey；免费档可能不含 XAU/USD 这个品种；800 次/天</td>
+        <td>备选</td>
+      </tr>
+      <tr>
+        <td>Exness 网页端</td>
+        <td>不可用</td>
+        <td>私有 WebSocket 协议、需会话认证、违反服务条款且随时失效；本质上和 MT5 读同一份行情，绕不开依赖</td>
+        <td>否</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="box warn">
+    <span class="lbl">关于 OANDA 实体</span>
+    <p>OANDA 按<strong>居住国</strong>自动分配实体，不能自选。Global Markets（BVI，覆盖港澳台与东南亚）与 TMS Brokers（欧盟）<strong>不提供 v20 REST API</strong>，后台根本没有「Manage API Access」入口。本次能拿到 token，说明最终落在支持 API 的实体上。</p>
+  </div>
+
+  <h3>Dukascopy 的 bi5 格式（备查）</h3>
+  <p>虽然没有采用，但格式数据已验证可解析，记录备用：</p>
+  <pre><code>https://datafeed.dukascopy.com/datafeed/XAUUSD/{年}/{月-1}/{日}/{HH}h_ticks.bi5
+
+· 月份是 0-based：11 表示 12 月
+· 每小时一个文件，时间为 UTC
+· LZMA 压缩，解压后每 20 字节一条 tick（&gt;iii ff）
+· 价格整数 ÷ 1000 = 美元</code></pre>
+</section>
+
+<!-- ================= 4 ================= -->
+<section id="s4">
+  <h2><span class="n">04</span>三轮一致性验证</h2>
+
+  <p>三组比较，口径不同，结论必须分开读，不能混用。</p>
+
+  <h3>第一轮：MT5 vs 训练数据（bin）</h3>
+  <div class="grid2">
+    <div class="kpi"><div class="k">active_prob 相关系数</div><div class="v">0.9888</div></div>
+    <div class="kpi"><div class="k">平均绝对差</div><div class="v">0.0143</div></div>
+  </div>
+  <p>样本 17,177 点。价格差中位 0.107、最大 0.535 美元。阈值 0.55 判定不一致率 4.0%。系统偏差 −0.0089。</p>
+
+  <h3>第二轮：OANDA vs 训练数据（bin）</h3>
+  <div class="grid2">
+    <div class="kpi"><div class="k">active_prob 相关系数</div><div class="v">0.9570</div></div>
+    <div class="kpi"><div class="k">平均绝对差</div><div class="v">0.0347</div></div>
+  </div>
+  <p>样本 2,177 点。ATR 相关 0.9991（1.944 vs 1.934），vol_mult 相关 0.9414，系统偏差 −0.0327，判定不一致率 13.9%。</p>
+  <p>看起来比第一轮差，但这是<strong>两个差异叠加</strong>的结果：bin 来自 Dukascopy，与 Exness 本身已有 0.0143 的固有差；OANDA 与 Exness 又差 0.011。叠加后放大成 0.035。</p>
+
+  <h3>第三轮：MT5 vs OANDA 直接比较（最可信）</h3>
+  <div class="grid2">
+    <div class="kpi"><div class="k">active_prob 相关系数</div><div class="v">0.9956</div></div>
+    <div class="kpi"><div class="k">平均绝对差（中位）</div><div class="v">0.0087</div></div>
+  </div>
+  <table>
+    <thead><tr><th>指标</th><th class="num">中位</th><th class="num">P90</th><th class="num">P99</th><th class="num">最大</th></tr></thead>
+    <tbody>
+      <tr><td>active_prob 偏差</td><td class="num">0.0087</td><td class="num">0.0294</td><td class="num">0.0592</td><td class="num">0.0760</td></tr>
+      <tr><td>vol_mult 偏差</td><td class="num">0.0117</td><td class="num">0.0422</td><td class="num">0.1424</td><td class="num">0.1793</td></tr>
+      <tr><td>ATR(60) 偏差（美元）</td><td class="num">0.1231</td><td class="num">0.1490</td><td class="num">—</td><td class="num">0.3276</td></tr>
+    </tbody>
+  </table>
+  <p>样本 4,861 点（2026-12-01 09:39 ~ 12-04 21:57）。vol_mult 相关 0.9943，阈值判定不一致率 <strong>2.5%</strong>。</p>
+
+  <div class="box good">
+    <span class="lbl">结论</span>
+    <p>MT5（Exness）与 OANDA 的预测<strong>平均只差 0.87 个百分点</strong>，小于模型自身的单点噪声（±0.05）。两源可以互换使用。此前「OANDA 有 −0.03 系统偏差」的说法，是因为当时拿 bin 当基准，基准选错了。</p>
+  </div>
+</section>
+
+<!-- ================= 5 ================= -->
+<section id="s5">
+  <h2><span class="n">05</span>差异的结构：为什么源不同结果不同</h2>
+
+  <p>这一章回答一个具体问题：用户同时看到 <code>1.41x / 60.4%</code> 与 <code>1.52x / 66.1%</code>，相差 5.7 个百分点。差异到底来自哪里？</p>
+
+  <h3>先说一个前提纠正</h3>
+  <p>那次对比中，<code>1.41x / 60.4%</code> 这一侧其实不是实时输出，而是 <code>LIVE_MONITOR_GUIDE.html</code> 第 206–210 行<strong>写死的示例文本</strong>（2026-12-04 21:56，MT5 源，昨天跑的）。换言之，这是「一份历史快照 vs 一次实时运行」，不是两个源同时跑。</p>
+
+  <h3>但即使同一时刻，两源确实不同</h3>
+  <p>把两根源在同一时刻都算一遍：</p>
+  <table>
+    <thead><tr><th style="width:100px">时刻</th><th style="width:80px">源</th><th class="num">ATR</th><th class="num">活跃概率</th><th class="num">波动倍率</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2">21:56</td><td>MT5</td><td class="num">2.12</td><td class="num">60.4%</td><td class="num">1.41x</td></tr>
+      <tr><td>OANDA</td><td class="num">2.04</td><td class="num"><strong>65.9%</strong></td><td class="num"><strong>1.49x</strong></td></tr>
+      <tr><td>21:57</td><td>MT5</td><td class="num">2.12</td><td class="num">61.4%</td><td class="num">1.43x</td></tr>
+      <tr><td>21:58</td><td>OANDA</td><td class="num">2.02</td><td class="num">66.2%</td><td class="num">1.52x</td></tr>
+    </tbody>
+  </table>
+  <pre><code>跨数据源（同一时刻 21:56）      →  5.5 个百分点
+跨时间（MT5 自己 21:56 → 21:57）→  1.0 个百分点</code></pre>
+  <p><strong>源差异是时间差异的 5 倍以上。</strong>早前把主因归到「K 线不同」并不准确，时间推移只贡献约 1 个点。</p>
+
+  <h3>根因：0.12 美元的固有差，在低波动时被放大</h3>
+  <p>黄金是场外市场，两家经纪商各自聚合自己的 LP 报价。实测 ATR(60) 的差<strong>恒定在 0.12 美元左右</strong>，与波动水平无关：</p>
+  <table>
+    <thead><tr><th style="width:130px">ATR 水平</th><th class="num" style="width:90px">样本数</th><th class="num" style="width:130px">active_prob 差（中位）</th><th class="num" style="width:120px">ATR 差（中位）</th></tr></thead>
+    <tbody>
+      <tr><td>&lt; 1.5</td><td class="num">415</td><td class="num"><strong>0.0136</strong></td><td class="num">0.1362</td></tr>
+      <tr><td>1.5 – 2.0</td><td class="num">1,259</td><td class="num"><strong>0.0152</strong></td><td class="num">0.1242</td></tr>
+      <tr><td>2.0 – 3.0</td><td class="num">2,208</td><td class="num">0.0077</td><td class="num">0.1169</td></tr>
+      <tr><td>&gt; 3.0</td><td class="num">979</td><td class="num"><strong>0.0019</strong></td><td class="num">0.1237</td></tr>
+    </tbody>
+  </table>
+  <p>ATR 差几乎不变（0.12），但预测差在低波动时高 7 倍。原因是 <code>vol_mult = 未来波动 ÷ 当前波动</code>，当前波动率在分母上：</p>
+  <pre><code>ATR = 1.5 时：0.12 / 1.5 = 8%   相对误差
+ATR = 3.0 时：0.12 / 3.0 = 4%   相对误差</code></pre>
+  <p>而 21:56 正好是<strong>周五收盘前</strong>——ATR 只有 2.1，属于低波动时段，误差被放到最大。这段的 5.5 个百分点落在全样本 <strong>P99</strong> 附近。换句话说，那次对比恰好选在了最不利的时刻。</p>
+
+  <div class="box">
+    <span class="lbl">实用结论</span>
+    <p>日常盯盘随便用哪个源，0.87 个点的差小于模型噪声；<strong>临界点判断</strong>（0.54 还是 0.56）不要信单个数字，看连续几根的趋势；<strong>与历史回测对齐</strong>用 MT5（训练数据就是 Exness 口径）；<strong>不想开客户端</strong>用 OANDA（它比 MT5 多推约 2 分钟）。</p>
+  </div>
+</section>
+
+<!-- ================= 6 ================= -->
+<section id="s6">
+  <h2><span class="n">06</span>vol_mult 的分布与正确读法</h2>
+
+  <p>因为出现过「记得昨天是 1.8 倍」的疑问，需要把 <code>vol_mult</code> 的正常取值范围讲清楚。2026 全年 326,813 根 M1 实测：</p>
+
+  <table>
+    <thead><tr><th style="width:100px">分位</th><th class="num" style="width:110px">值</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>P10</td><td class="num">0.75x</td><td>未来波动明显收敛</td></tr>
+      <tr><td>P25</td><td class="num">0.85x</td><td>—</td></tr>
+      <tr><td>P50</td><td class="num">1.00x</td><td>与当前持平（中位状态）</td></tr>
+      <tr><td>P75</td><td class="num">1.20x</td><td>略有放大</td></tr>
+      <tr><td><strong>P90</strong></td><td class="num"><strong>1.44x</strong></td><td>明显放大</td></tr>
+      <tr><td>P95</td><td class="num">1.59x</td><td>—</td></tr>
+      <tr><td><strong>P99</strong></td><td class="num"><strong>1.87x</strong></td><td>极端放大，全年仅 1.6% 时间</td></tr>
+    </tbody>
+  </table>
+
+  <p>均值 1.0525，标准差 0.2750。<strong>≥ 1.8x 的 K 线只占 1.59%</strong>（约 5,206 根），≥ 1.5x 占 7.76%，≥ 1.4x 占 11.64%。</p>
+
+  <div class="box">
+    <span class="lbl">关于「1.8 倍」这个数字</span>
+    <p>监控输出里<strong>从未出现过 1.8x</strong>，历史记录只有 1.27 / 1.41 / 1.52。1.8 最可能来自两处：一是 <code>vol_mult</code> 分布的 <strong>P90 = 1.746</strong>（2025 全年统计值，非实时读数）；二是回测结论里「放行区命中率提升 <strong>1.80 倍</strong>」，那是另一个指标。</p>
+  </div>
+
+  <h3>预测值的可信度（分档实测）</h3>
+  <table>
+    <thead><tr><th style="width:140px">预测倍率区间</th><th class="num" style="width:100px">根数</th><th class="num" style="width:90px">占比</th><th class="num" style="width:120px">实际中位</th></tr></thead>
+    <tbody>
+      <tr><td>0.6 – 0.9x</td><td class="num">106,859</td><td class="num">32.7%</td><td class="num">0.79x</td></tr>
+      <tr><td>0.9 – 1.1x</td><td class="num">100,004</td><td class="num">30.6%</td><td class="num">0.96x</td></tr>
+      <tr><td>1.1 – 1.3x</td><td class="num">62,130</td><td class="num">19.0%</td><td class="num">1.11x</td></tr>
+      <tr><td>1.3 – 1.5x</td><td class="num">29,902</td><td class="num">9.1%</td><td class="num">1.39x</td></tr>
+      <tr><td>1.5 – 1.8x</td><td class="num">20,152</td><td class="num">6.2%</td><td class="num">1.64x</td></tr>
+      <tr><td><strong>≥ 1.8x</strong></td><td class="num">5,206</td><td class="num">1.6%</td><td class="num"><strong>1.97x</strong></td></tr>
+    </tbody>
+  </table>
+  <p>严格单调，且极端区实际中位 <strong>1.97x 高于预测的 1.8x</strong>，说明模型在高分区略偏保守——实际拿到的比标签写的更好，不会虚报。</p>
+
+  <div class="box good">
+    <span class="lbl">用途</span>
+    <p>按 <code>1/vol_mult</code> 反比缩放手数。1.41 → 0.71 倍仓，1.52 → 0.66 倍仓，差 5%，可忽略。<strong>不建议</strong>用它的绝对值做精确仓位计算——2026 有 4 个月 R² &lt; 0.29，绝对水平存在系统性偏置，排序可靠但刻度不可靠。</p>
+  </div>
+</section>
+
+<!-- ================= 7 ================= -->
+<section id="s7">
+  <h2><span class="n">07</span>当前状态、用法与已知局限</h2>
+
+  <h3>运行命令</h3>
+  <pre><code>cd D:\Code\MQL5\tcn\v9
+
+# OANDA（推荐日常挂机，不占资源、数据更快）
+..\.venv\Scripts\python.exe live_monitor.py --source oanda
+
+# MT5（与训练数据同源，需终端登录）
+..\.venv\Scripts\python.exe live_monitor.py --source mt5
+
+# 单次输出 / 换阈值 / 改间隔
+..\.venv\Scripts\python.exe live_monitor.py --source oanda --once
+..\.venv\Scripts\python.exe live_monitor.py --source oanda --th 0.60
+..\.venv\Scripts\python.exe live_monitor.py --source oanda --interval 60</code></pre>
+
+  <h3>参数清单</h3>
+  <table>
+    <thead><tr><th style="width:150px">参数</th><th style="width:130px">默认值</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>--source</code></td><td><code>mt5</code></td><td>mt5 / twelvedata / oanda</td></tr>
+      <tr><td><code>--symbol</code></td><td><code>XAUUSDm</code></td><td>MT5 品种名，web 源自动映射（OANDA 为 XAU_USD）</td></tr>
+      <tr><td><code>--token</code></td><td>内置</td><td>OANDA API token</td></tr>
+      <tr><td><code>--apikey</code></td><td>无</td><td>TwelveData apikey</td></tr>
+      <tr><td><code>--proxy</code></td><td><code>127.0.0.1:10808</code></td><td>传空字符串可禁用</td></tr>
+      <tr><td><code>--th</code></td><td><code>0.55</code></td><td>活跃判定阈值</td></tr>
+      <tr><td><code>--interval</code></td><td>按源自动</td><td>检查间隔秒数</td></tr>
+      <tr><td><code>--once</code></td><td>关</td><td>只输出一次后退出</td></tr>
+    </tbody>
+  </table>
+
+  <h3>已知局限</h3>
+  <table>
+    <thead><tr><th style="width:170px">局限</th><th>说明与应对</th></tr></thead>
+    <tbody>
+      <tr><td><strong>不给方向</strong></td><td>只回答「未来 2 小时会不会动」，不回答「往哪动」。这是模型硬边界，四种出场结构的回测已证伪方向能力</td></tr>
+      <tr><td><strong>单点有 ±0.05 噪声</strong></td><td>两源判定不一致率 2.5%（临界区）；应看连续几根的趋势，而非单根数值</td></tr>
+      <tr><td><strong>跨度只有 2 小时</strong></td><td>不适合判断「今天该不该做」「这周有没有行情」</td></tr>
+      <tr><td><strong>换品种需重训</strong></td><td>66 维特征与黄金的定价尺度绑定，换标的必须重新训练并重新导出</td></tr>
+      <tr><td><strong>网源时间口径</strong></td><td>网络源返回 UTC，脚本已统一按 UTC 处理；<strong>不要再按 EET 转换</strong>，否则整体错位 2 小时</td></tr>
+      <tr><td><strong>token 明文</strong></td><td>第 53 行硬编码，建议改为环境变量或轮换</td></tr>
+    </tbody>
+  </table>
+
+  <h3>待办</h3>
+  <ol>
+    <li>把文档 <code>LIVE_MONITOR_GUIDE.html</code> 里的示例数值标注为「历史快照（2026-12-04 21:56，MT5 源）」，避免后续被当成实时值对照</li>
+    <li>轮换 OANDA token，改为从 <code>oanda_token.txt</code> 或环境变量读取</li>
+    <li>可选：加 <code>--log-csv</code>，把每次输出追加到文件，便于事后核验准确率</li>
+  </ol>
+</section>
+
+<footer>
+  live_monitor.py 变更报告 · 2026-12-06 生成 · 全部数据来自实测，非估算
+</footer>
+
+</div>
+</body>
+</html>

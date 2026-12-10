@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>live_monitor.py 使用文档 · TCN V9 波动率监控</title>
+<style>
+:root{
+  --bg:#0d1117; --card:#161b22; --card2:#1c2128; --line:#30363d;
+  --tx:#c9d1d9; --tx2:#8b949e; --tx3:#6e7681;
+  --blue:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149; --purple:#bc8cff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--tx);
+  font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px; line-height:1.75; padding:0 24px 80px;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:900px;margin:0 auto}
+header{padding:56px 0 32px;border-bottom:1px solid var(--line);margin-bottom:40px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-bottom:10px}
+h1 code{font-size:24px;color:var(--blue);background:none;padding:0}
+.sub{color:var(--tx2);font-size:15px}
+.meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:20px;font-size:13px;color:var(--tx3)}
+.meta span{display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block}
+h2{font-size:20px;font-weight:600;margin:48px 0 18px;padding-top:8px;letter-spacing:-.01em}
+h2 .num{color:var(--tx3);font-weight:400;margin-right:10px;font-variant-numeric:tabular-nums}
+h3{font-size:15px;font-weight:600;margin:26px 0 10px;color:var(--tx)}
+p{margin:12px 0;color:var(--tx)}
+strong{font-weight:600;color:#fff}
+a{color:var(--blue);text-decoration:none}
+code{
+  font-family:"SF Mono",Consolas,"Cascadia Mono",monospace;
+  font-size:13px;background:#21262d;color:var(--purple);
+  padding:2px 6px;border-radius:4px;
+}
+pre{
+  background:var(--card); border:1px solid var(--line); border-radius:8px;
+  padding:16px 18px; overflow-x:auto; margin:16px 0;
+  font-family:"SF Mono",Consolas,"Cascadia Mono",monospace;
+  font-size:13px; line-height:1.65; color:#e6edf3;
+}
+pre code{background:none;color:inherit;padding:0;font-size:inherit}
+.term{
+  background:#010409;border:1px solid var(--line);border-radius:8px;
+  padding:18px;margin:18px 0;font-family:"SF Mono",Consolas,monospace;
+  font-size:12.5px;line-height:1.9;white-space:pre;overflow-x:auto;color:#c9d1d9;
+}
+.term .hl{color:var(--green)}
+.term .b{color:var(--blue)}
+.term .dim{color:var(--tx3)}
+.term .warn{color:var(--amber)}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+th{
+  text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);
+  color:var(--tx2);font-weight:500;font-size:13px;white-space:nowrap;
+}
+td{padding:10px 12px;border-bottom:1px solid #21262d;vertical-align:top}
+tbody tr:hover{background:#161b22}
+td code{font-size:12.5px}
+.num{font-variant-numeric:tabular-nums}
+.callout{
+  border-left:3px solid var(--line);background:var(--card);
+  padding:14px 18px;border-radius:0 6px 6px 0;margin:18px 0;font-size:14px;
+}
+.callout.warn{border-left-color:var(--amber);background:#1c1810}
+.callout.good{border-left-color:var(--green);background:#0f1a12}
+.callout.danger{border-left-color:var(--red);background:#1c1212}
+.callout .tag{
+  display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;margin-bottom:6px;color:var(--tx2);
+}
+.callout.warn .tag{color:var(--amber)}
+.callout.good .tag{color:var(--green)}
+.callout.danger .tag{color:var(--red)}
+ul,ol{margin:12px 0 12px 22px}
+li{margin:7px 0;color:var(--tx)}
+li::marker{color:var(--tx3)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px}
+.card h4{font-size:13px;font-weight:600;color:var(--tx2);margin-bottom:8px;letter-spacing:.02em}
+.card .big{font-size:24px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+.card .note{font-size:12.5px;color:var(--tx3);margin-top:4px}
+.kv{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #21262d;font-size:13.5px}
+.kv:last-child{border-bottom:none}
+.kv span:first-child{color:var(--tx2)}
+.kv span:last-child{color:var(--tx);font-family:"SF Mono",Consolas,monospace;font-size:13px}
+nav{
+  position:sticky;top:0;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:12px 0;margin-bottom:8px;z-index:9;
+}
+nav .wrap{display:flex;gap:6px;overflow-x:auto}
+nav a{
+  font-size:12.5px;color:var(--tx2);padding:5px 11px;border-radius:6px;
+  white-space:nowrap;transition:.15s;
+}
+nav a:hover{background:var(--card2);color:var(--tx);text-decoration:none}
+hr{border:none;border-top:1px solid var(--line);margin:40px 0}
+.footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--line);color:var(--tx3);font-size:13px}
+@media(max-width:640px){
+  body{padding:0 16px 60px}
+  .grid{grid-template-columns:1fr}
+  h1{font-size:23px}
+}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a href="#overview">概述</a>
+  <a href="#quick">快速开始</a>
+  <a href="#how">工作机制</a>
+  <a href="#read">输出解读</a>
+  <a href="#th">阈值选择</a>
+  <a href="#verify">一致性验证</a>
+  <a href="#args">参数</a>
+  <a href="#limit">局限</a>
+  <a href="#faq">故障排查</a>
+  <a href="#tech">技术附录</a>
+</div></nav>
+
+<div class="wrap">
+
+<header>
+  <h1><code>live_monitor.py</code> 使用文档</h1>
+  <p class="sub">TCN V9 波动率 / 活跃度实时监控 · 交易辅助工具</p>
+  <div class="meta">
+    <span><i class="dot"></i>ONNX 推理，CPU 即可</span>
+    <span>模型 TCN V9_VOL · 3 种子集成</span>
+    <span>监控周期 M1 / 预测窗口 2 小时</span>
+  </div>
+</header>
+
+<h2 id="overview"><span class="num">01</span>概述</h2>
+
+<p>这是一个<strong>波动率择时工具</strong>，每根 M1 K 线收盘后，输出两个数字，回答一个问题：</p>
+
+<div class="callout good">
+  <span class="tag">它回答的问题</span>
+  <p style="margin:0"><strong>接下来两小时，值不值得动手？</strong></p>
+</div>
+
+<div class="callout danger">
+  <span class="tag">它不回答的问题</span>
+  <p style="margin:0"><strong>往哪个方向动手。</strong>模型没有任何方向预测能力——这是设计上的取舍，不是缺陷。历史上曾尝试用它直接做方向交易，四种出场结构全部失败（期望值与零不可区分）。</p>
+</div>
+
+<p>所以它的正确用法是<strong>闸门 / 过滤器</strong>，而不是信号源：</p>
+
+<ul>
+  <li>过滤掉低效时段，把交易机会集中到波幅大的窗口</li>
+  <li>用 <code>vol_mult</code> 调整仓位，让风险保持恒定</li>
+  <li>用预计波幅决定止盈止损的距离</li>
+</ul>
+
+<h2 id="quick"><span class="num">02</span>快速开始</h2>
+
+<h3>前置条件</h3>
+<div class="kv"><span>MT5 终端</span><span>已启动并登录</span></div>
+<div class="kv"><span>模型文件</span><span>models/tcn_v9_xauusd_m1.onnx</span></div>
+<div class="kv"><span>标准化参数</span><span>models/scalers_v9.json</span></div>
+<div class="kv"><span>Python 依赖</span><span>MetaTrader5 · onnxruntime · pandas · numpy</span></div>
+
+<h3>运行</h3>
+
+<pre><code>cd D:\Code\MQL5\tcn\v9
+
+# 持续监控，每根 M1 收盘后输出一次
+..\.venv\Scripts\python.exe live_monitor.py
+
+# 只输出一次后退出（适合放任务计划 / 定时提醒）
+..\.venv\Scripts\python.exe live_monitor.py --once
+
+# 自定义阈值与检查间隔
+..\.venv\Scripts\python.exe live_monitor.py --th 0.65 --interval 3</code></pre>
+
+<p>启动后会先打印连接信息与模型信息，然后进入循环。按 <code>Ctrl+C</code> 停止。</p>
+
+<h2 id="how"><span class="num">03</span>工作机制</h2>
+
+<p>整条链路分五步，全部在本机完成，不依赖网络 API：</p>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th>步骤</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>拉取行情</td><td>从 MT5 取最近 <code>2200</code> 根 M1（需覆盖 1440 根回看预热）</td></tr>
+    <tr><td class="num">2</td><td>计算特征</td><td>复用训练代码 <code>features.add_features</code>，生成 66 维纯价格特征</td></tr>
+    <tr><td class="num">3</td><td>标准化</td><td>用 <code>scalers_v9.json</code> 的中位数/IQR 做 RobustScaler，裁剪到 ±8</td></tr>
+    <tr><td class="num">4</td><td>截取窗口</td><td>取最后 128 行组成 <code>[1,128,66]</code>，去掉未收盘的当前 bar</td></tr>
+    <tr><td class="num">5</td><td>ONNX 推理</td><td>3 模型集成 + 温度校准 → 输出 <code>[active_prob, vol_mult]</code></td></tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <span class="tag">为什么用「已收盘」的 K 线</span>
+  <p style="margin:0">训练时每个样本的标签都基于完整 K 线的 OHLC。未收盘的 bar 的收盘价还在变，用它算出来的特征不属于模型的训练分布，会导致预测失真。所以脚本主动丢弃最后一根未完成的 bar。</p>
+</div>
+
+<h2 id="read"><span class="num">04</span>输出解读</h2>
+
+<p>实际输出长这样：</p>
+
+<div class="term">──────────────────────────────────────────────
+ K线 2026.12.04 21:56 (已收盘)
+ 价格 3793.86   ATR(60) 2.12 美元
+──────────────────────────────────────────────
+ 活跃概率  <span class="hl">60.4%</span>  ████████████░░░░░░░░  偏活跃
+ 波动倍率   <span class="b">1.41x</span>      未来2h 约为当前的 1.41 倍
+ 预计波幅  ≥  18.0 美元(8.5×ATR)   波动调整后 ≈  21.3 美元
+ 近期趋势  最近 12 根均值 0.59  → 平稳
+──────────────────────────────────────────────
+ 判读：达到阈值，可交易；仍建议配合方向判断
+ → 这是「可以交易」的时段，方向请自行决定（本模型不给方向）</div>
+
+<h3>逐字段说明</h3>
+
+<table>
+  <thead><tr><th style="width:150px">字段</th><th>含义</th><th style="width:180px">怎么用</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>K线 时间</code></td>
+      <td>决策点。这根 K 线收盘后才做预测，预测的是它之后 120 根</td>
+      <td>确认数据新鲜度</td>
+    </tr>
+    <tr>
+      <td><code>价格</code></td>
+      <td>该 bar 的收盘价，作为所有波幅的基准</td>
+      <td>入场参考</td>
+    </tr>
+    <tr>
+      <td><code>ATR(60)</code></td>
+      <td>过去 60 根 M1 的平均真实波幅（含跳空），即「一根 K 线典型能走多远」</td>
+      <td>所有阈值的尺子</td>
+    </tr>
+    <tr>
+      <td><code>活跃概率</code></td>
+      <td>未来 120 根内，价格从入场起算的<strong>单边最大偏离 ≥ 8.5×ATR</strong> 的概率</td>
+      <td>>0.70 强窗口<br>0.55–0.70 可交易<br>&lt;0.45 空仓</td>
+    </tr>
+    <tr>
+      <td><code>波动倍率</code></td>
+      <td>未来 2 小时已实现波动率 ÷ 过去 1 小时已实现波动率。注意：这是<strong>标准差之比</strong></td>
+      <td>手数按 <code>1/vol_mult</code> 缩小</td>
+    </tr>
+    <tr>
+      <td><code>预计波幅</code></td>
+      <td><code>8.5 × ATR</code>，即 ACTIVE 的定义线；若真活跃，单边至少走这么多</td>
+      <td>设止盈距离</td>
+    </tr>
+    <tr>
+      <td><code>波动调整后</code></td>
+      <td><code>8.5 × ATR × √vol_mult</code>，把「波动会放大」算进去的修正预期</td>
+      <td>更贴近实际的期望值</td>
+    </tr>
+    <tr>
+      <td><code>近期趋势</code></td>
+      <td>用同一模型对前 12 根各算一次，取均值并拟合斜率</td>
+      <td>判断在升温还是降温</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>三个容易误解的地方</h3>
+
+<div class="callout warn">
+  <span class="tag">误解一</span>
+  <p style="margin:0"><strong>「60.4%」不是涨的概率。</strong>它只说明「会动」，不说明「往哪动」。60.4% 意味着未来两小时有六成概率出现 18 美元以上的单边波动——可能向上，也可能向下。</p>
+</div>
+
+<div class="callout warn">
+  <span class="tag">误解二</span>
+  <p style="margin:0"><strong>「波动倍率 1.41x」是标准差之比，不是波幅之比。</strong>已实现波动率是统计量，所以波幅要按 <code>√1.41 = 1.19</code> 倍放大。这就是「21.3 = 18.0 × 1.19」的由来。直接拿 1.41 乘波幅会高估 20%。</p>
+</div>
+
+<div class="callout warn">
+  <span class="tag">误解三</span>
+  <p style="margin:0"><strong>「预计波幅」是单边偏离，不是总振幅。</strong>标签定义是 <code>max(最高−入场, 入场−最低)</code>。实际总振幅通常比它大 1.3 倍。用总振幅去推止盈会过度乐观。</p>
+</div>
+
+<h2 id="th"><span class="num">05</span>阈值怎么选</h2>
+
+<p><code>--th</code>（默认 <code>0.55</code>）是「要不要动手」的分界线，不是准确率。2026 全年样本外扫描结果：</p>
+
+<table>
+  <thead><tr>
+    <th>阈值</th><th>放行时间占比</th><th>放行区波幅中位</th>
+    <th>拦截区波幅</th><th>放行区真实活跃率</th>
+  </tr></thead>
+  <tbody>
+    <tr><td class="num">0.50</td><td class="num">42.3%</td><td class="num">10.55 × ATR</td><td class="num">7.08</td><td class="num">65.6%</td></tr>
+    <tr style="background:#0f1a12"><td class="num"><strong>0.55</strong></td><td class="num"><strong>32.8%</strong></td><td class="num"><strong>11.20 × ATR</strong></td><td class="num">7.29</td><td class="num"><strong>69.8%</strong></td></tr>
+    <tr><td class="num">0.60</td><td class="num">24.6%</td><td class="num">12.03 × ATR</td><td class="num">7.48</td><td class="num">74.5%</td></tr>
+    <tr><td class="num">0.65</td><td class="num">17.2%</td><td class="num">12.95 × ATR</td><td class="num">7.68</td><td class="num">79.8%</td></tr>
+    <tr><td class="num">0.70</td><td class="num">10.9%</td><td class="num">13.94 × ATR</td><td class="num">7.89</td><td class="num">84.6%</td></tr>
+  </tbody>
+</table>
+
+<p>规律：<strong>阈值每提高一档，放行的 K 线少一批，但剩下的每一根波幅更大。</strong></p>
+
+<div class="grid">
+  <div class="card"><h4>想要更多机会</h4><div class="big">0.50</div><div class="note">42% 时间放行，质量一般</div></div>
+  <div class="card"><h4>平衡（默认）</h4><div class="big">0.55</div><div class="note">1/3 时间，命中 70%</div></div>
+  <div class="card"><h4>只要最好的</h4><div class="big">0.65–0.70</div><div class="note">17–11% 时间，命中 80–85%</div></div>
+  <div class="card"><h4>注意</h4><div class="big" style="font-size:16px;color:var(--tx2)">不是准确率</div><div class="note">门槛 55%，实际命中 70%</div></div>
+</div>
+
+<h2 id="verify"><span class="num">06</span>一致性验证</h2>
+
+<p>脚本用的是 MT5 实时数据算特征，而模型是用 HistData / Dukascopy 的数据训练的。两个数据源在同一时间点的收盘价相差 0.1–0.5 美元，这个微小差异会被标准化放大。</p>
+
+<p>所以必须验证：实时链路算出来的预测，与训练链路是否一致。实测对比 <strong>17,177 个时间点</strong>：</p>
+
+<div class="grid">
+  <div class="card"><h4>相关系数</h4><div class="big" style="color:var(--green)">0.9888</div><div class="note">两条链路几乎完全同步</div></div>
+  <div class="card"><h4>平均绝对差</h4><div class="big">0.0143</div><div class="note">单点级别的偏差</div></div>
+  <div class="card"><h4>系统性偏差</h4><div class="big">−0.0089</div><div class="note">无实质偏移</div></div>
+  <div class="card"><h4>阈值 0.55 判定不一致率</h4><div class="big" style="color:var(--amber)">4.0%</div><div class="note">约 1/25 的判定可能翻转</div></div>
+</div>
+
+<div class="callout good">
+  <span class="tag">结论</span>
+  <p style="margin:0">作为「温度计」可信：趋势与相对水平完全一致。但不能当「体温计」用——单根的绝对值有 ±0.05 的噪声，连续几根同向才有意义。</p>
+</div>
+
+<h2 id="args"><span class="num">07</span>参数清单</h2>
+
+<table>
+  <thead><tr><th style="width:130px">参数</th><th style="width:90px">默认值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>--symbol</code></td><td><code>XAUUSDm</code></td><td>监控品种，必须与训练品种一致</td></tr>
+    <tr><td><code>--th</code></td><td><code>0.55</code></td><td>活跃判定阈值</td></tr>
+    <tr><td><code>--interval</code></td><td><code>5</code></td><td>检查新 K 线的间隔秒数</td></tr>
+    <tr><td><code>--once</code></td><td>关闭</td><td>只输出一次后退出</td></tr>
+  </tbody>
+</table>
+
+<p>脚本内部常量（如需修改，编辑文件顶部）：</p>
+
+<div class="kv"><span>WARMUP_BARS</span><span>2200 根（需 &gt; 1440 预热 + 128 窗口）</span></div>
+<div class="kv"><span>MODEL</span><span>models/tcn_v9_xauusd_m1.onnx</span></div>
+<div class="kv"><span>SCALER</span><span>models/scalers_v9.json</span></div>
+
+<h2 id="limit"><span class="num">08</span>局限</h2>
+
+<p><strong>1. 不给方向。</strong>这是唯一的、也是最重要的限制。任何试图把它当买卖信号的做法，在 2026 全年样本外数据上都会亏损——已用四种出场结构验证过。</p>
+
+<p><strong>2. 单点噪声 ±0.05。</strong>4% 的判定可能翻转。所以要看趋势：连续几根都在 0.6 以上才有意义，单根 0.56 和 0.54 的区别不要当真。</p>
+
+<p><strong>3. 只覆盖未来 2 小时。</strong>不适合判断「今天该不该做」「这周有没有行情」。</p>
+
+<p><strong>4. 数据源可选，但各有代价。</strong>默认走 MT5 终端（数据质量最好、与训练同源）。若不想启动客户端，可用 <code>--source twelvedata</code>（免费密钥，800 次/天）或 <code>--source oanda</code>（模拟账户 token，无额度限制）。但网络源与训练数据不同源，首次使用前应先跑一次与 MT5 的数值对比，确认偏差可接受。</p>
+
+<p><strong>5. 训练年限与样本外边界。</strong>模型训练数据是 2020–2024，2025 用于早停与温度校准，2026 全年是纯测试期（未参与训练）。2026-12-02 之后的时间连测试期都没覆盖，属于完全未知区间——样本外不代表一定有效，只是没有数据泄漏。</p>
+
+<h2 id="faq"><span class="num">09</span>故障排查</h2>
+
+<table>
+  <thead><tr><th style="width:220px">现象</th><th>原因与处理</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>缺少模型 <code>.onnx</code></td>
+      <td>先运行 <code>run_export_mt5.bat</code> 导出。需要先完成训练与评估</td>
+    </tr>
+    <tr>
+      <td><code>MT5 连接失败</code></td>
+      <td>终端未启动 / 未登录 / 未勾选「允许自动交易」。启动并登录后重试</td>
+    </tr>
+    <tr>
+      <td><code>品种无法选入报价</code></td>
+      <td>品种名称不对。在 MT5 市场报价窗口确认后缀（如 <code>XAUUSDm</code> / <code>XAUUSD.a</code>）</td>
+    </tr>
+    <tr>
+      <td>提示数据不足或含 NaN</td>
+      <td>历史 M1 少于约 1600 根。在图表上向左滚动加载历史，或换到数据充足的品种</td>
+    </tr>
+    <tr>
+      <td>周末运行没有新输出</td>
+      <td>正常。市场休市时最后一根 K 线不变，脚本不会重复打印</td>
+    </tr>
+    <tr>
+      <td>想让它自动下单</td>
+      <td>它做不到，也不该做。下单逻辑请用 <code>TCN_V9_XAUUSD_M1.mq5</code> 或你自己的 EA</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="tech"><span class="num">10</span>技术附录</h2>
+
+<h3>模型</h3>
+<div class="kv"><span>版本</span><span>TCN V9_VOL</span></div>
+<div class="kv"><span>结构</span><span>5 层因果膨胀卷积，dilation 1/2/4/8/16，感受野 125</span></div>
+<div class="kv"><span>参数量</span><span>86,627</span></div>
+<div class="kv"><span>输入</span><span>xg [1, 128, 66]（float32，已标准化）</span></div>
+<div class="kv"><span>输出</span><span>out [1, 2] = [active_prob, vol_mult]</span></div>
+<div class="kv"><span>集成</span><span>3 个种子（42 / 1234 / 2024）+ 温度校准 T = 1.391</span></div>
+<div class="kv"><span>导出</span><span>ONNX opset 13，CPU only</span></div>
+
+<h3>标签定义</h3>
+<pre><code>未来窗口       t+1 ~ t+120（120 根 M1 = 2 小时）
+单边偏离       max( 最高 − open[t+1] , open[t+1] − 最低 )
+ACTIVE 条件    单边偏离 ≥ 8.5 × ATR(60)      → active_prob 的正类
+波动倍率       log( fut_rv ÷ cur_rv )        → vol_mult 的回归目标
+  fut_rv       未来 120 根对数收益率的 RMS
+  cur_rv       过去 60 根对数收益率的 RMS</code></pre>
+
+<h3>样本外成绩（2026 全年，326,813 根）</h3>
+<div class="kv"><span>ACTIVE 分类 AUC</span><span>0.7006（线性基线 0.6215）</span></div>
+<div class="kv"><span>rv_log R²</span><span>0.5505（线性基线 0.2047）</span></div>
+<div class="kv"><span>分档命中率</span><span>24.9% → 93.1%（单调，波幅跨度 2.9 倍）</span></div>
+<div class="kv"><span>与 2025 验证对比</span><span>AUC 0.7081 → 0.7006（衰减极小）</span></div>
+
+<div class="callout warn">
+  <span class="tag">关于 0.70 这个数字</span>
+  <p style="margin:0">AUC 0.70 不是「70% 的预测是对的」。它的含义是：随机抽一个「真活跃」时点和一个「真安静」时点，模型给前者更高分的机会是 70%。用 0.55 阈值实际分类，命中率是 69.8%，而什么都不做、全判「安静」的基线准确率是 51.1%。</p>
+</div>
+
+<hr>
+
+<div class="footer">
+  <p>文档对应脚本：<code>D:\Code\MQL5\tcn\v9\live_monitor.py</code></p>
+  <p>模型：<code>models/tcn_v9_xauusd_m1.onnx</code> · 评估：<code>outputs/eval_summary_v9_vol3.json</code></p>
+  <p style="margin-top:10px;color:var(--tx3)">本文档中的数据均来自 2026 全年真实回测记录，未做任何修饰。</p>
+</div>
+
+</div>
+</body>
+</html>
